@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Seoul Archive</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=Nanum+Myeongjo&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#F8F7F4; --bg2:#F0EDE8; --white:#FFFFFF;
+      --ink:#18181A; --ink2:#52504C; --ink3:#A09C96; --line:#E4E0DA;
+      --acc:#C96A3A; --rs:8px;
+      --sh:0 2px 12px rgba(0,0,0,0.07); --shm:0 8px 32px rgba(0,0,0,0.14);
+    }
+    html,body { height:100%; overflow:hidden; }
+    body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--ink); display:flex; flex-direction:column; height:100vh; }
+
+    /* TOP BAR */
+    .topbar { height:54px; display:flex; align-items:center; justify-content:space-between; padding:0 28px; border-bottom:1px solid var(--line); background:var(--white); flex-shrink:0; }
+    .logo { font-family:'Instrument Serif',serif; font-size:19px; font-weight:400; color:var(--ink); }
+    .logo em { font-style:italic; color:var(--acc); }
+    .topbar-pills { display:flex; gap:6px; }
+    .tpill { font-size:11.5px; color:var(--ink3); padding:4px 12px; border:1px solid var(--line); border-radius:100px; background:var(--bg); }
+    .tpill strong { color:var(--ink); font-weight:500; }
+
+    /* CATEGORY FILTER (replaces district chips) */
+    .cat-strip { height:46px; display:flex; align-items:center; padding:0 28px; gap:6px; border-bottom:1px solid var(--line); background:var(--white); flex-shrink:0; overflow-x:auto; scrollbar-width:none; }
+    .cat-strip::-webkit-scrollbar { display:none; }
+    .cat-btn {
+      display:inline-flex; align-items:center; gap:6px;
+      padding:5px 14px; border-radius:100px;
+      border:1px solid var(--line); background:var(--bg);
+      font-size:12px; color:var(--ink2); white-space:nowrap;
+      cursor:pointer; transition:all .15s; flex-shrink:0; user-select:none;
+    }
+    .cat-btn:hover { border-color:var(--ink2); color:var(--ink); }
+    .cat-btn.active { background:var(--ink); border-color:var(--ink); color:white; }
+    .cat-btn .cat-icon { font-size:13px; }
+
+    /* LAYOUT */
+    .layout { display:grid; grid-template-columns:360px 1fr; flex:1; min-height:0; }
+
+    /* SIDEBAR */
+    .sidebar { border-right:1px solid var(--line); overflow-y:auto; background:var(--white); scrollbar-width:thin; scrollbar-color:var(--line) transparent; display:flex; flex-direction:column; }
+    .sidebar::-webkit-scrollbar { width:3px; }
+    .sidebar::-webkit-scrollbar-thumb { background:var(--line); }
+
+    .sidebar-empty { padding:40px 20px; text-align:center; color:var(--ink3); font-size:12.5px; flex:1; display:flex; align-items:center; justify-content:center; }
+
+    /* DISTRICT SECTIONS */
+    .d-hdr { display:flex; align-items:center; gap:12px; padding:13px 20px; border-bottom:1px solid var(--line); cursor:pointer; background:var(--white); transition:background .12s; user-select:none; }
+    .d-hdr:hover { background:var(--bg); }
+    .d-hdr.open { background:var(--bg); }
+    .d-num { font-size:10px; font-weight:500; letter-spacing:.1em; color:var(--ink3); width:18px; flex-shrink:0; }
+    .d-txt { flex:1; min-width:0; }
+    .d-name { font-size:13.5px; font-weight:500; color:var(--ink); }
+    .d-ko { font-family:'Nanum Myeongjo',serif; font-size:10.5px; color:var(--ink3); margin-top:1px; }
+    .d-count { font-size:10px; color:var(--ink3); background:var(--bg2); padding:2px 8px; border-radius:100px; flex-shrink:0; }
+    .d-chev { font-size:11px; color:var(--ink3); transition:transform .22s cubic-bezier(.4,0,.2,1); flex-shrink:0; }
+    .d-hdr.open .d-chev { transform:rotate(90deg); }
+
+    .plist { max-height:0; overflow:hidden; transition:max-height .35s cubic-bezier(.4,0,.2,1); }
+    .plist.open { max-height:2400px; }
+
+    .p-row { display:flex; align-items:center; gap:11px; padding:10px 20px; border-bottom:1px solid var(--line); cursor:pointer; transition:background .1s; }
+    .p-row:last-child { border-bottom:none; }
+    .p-row:hover { background:var(--bg); }
+    .p-row.active { background:#FFF4EE; }
+    .p-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    .p-inf { flex:1; min-width:0; }
+    .p-name { font-size:12.5px; font-weight:500; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .p-sub { font-size:10.5px; color:var(--ink3); margin-top:1px; }
+    .p-bdg { font-size:9.5px; letter-spacing:.06em; text-transform:uppercase; padding:2px 7px; border-radius:100px; flex-shrink:0; font-weight:500; }
+
+    /* TYPE COLORS */
+    .c-sight{background:#FFE8E8;color:#B04040}  .c-museum{background:#FFE8E8;color:#ffd500} 
+    .c-food{background:#FEEEE0;color:#A05020}
+    .c-cafe{background:#fbe6c6;color:#562c1f} .c-shop{background:#E8EEF8;color:#2A5898}
+    .c-bar{background:#EEE8F8;color:#5A38A0}  .c-park{background:#E4F4EC;color:#2A6845}
+    .dot-sight{background:#E07878} .dot-museum{background:#ffe861} .dot-food{background:#E89050} .dot-cafe{background:#51280d}
+    .dot-shop{background:#5888CC} .dot-bar{background:#8868CC}   .dot-park{background:#48A870}
+
+    /* MAP */
+    #map { width:100%; height:100%; }
+    .map-wrap { position:relative; overflow:hidden; }
+
+    /* POPUP */
+    .place-popup { position:absolute; bottom:28px; left:50%; transform:translateX(-50%) translateY(14px); opacity:0; pointer-events:none; transition:opacity .22s ease, transform .28s cubic-bezier(.34,1.4,.64,1); z-index:9999; width:300px; }
+    .place-popup.show { opacity:1; transform:translateX(-50%) translateY(0); pointer-events:all; }
+
+    .popup-card { background:white; border-radius:14px; box-shadow:var(--shm); border:1px solid var(--line); overflow:hidden; }
+
+    /* PHOTO */
+    .popup-photo { width:100%; height:150px; object-fit:cover; display:block; background:var(--bg2); }
+    .popup-photo-placeholder { width:100%; height:150px; background:var(--bg2); display:flex; align-items:center; justify-content:center; font-size:36px; }
+
+    .popup-head { padding:14px 18px 12px; border-bottom:1px solid var(--line); position:relative; }
+    .popup-close { position:absolute; top:12px; right:12px; width:26px; height:26px; border-radius:50%; background:var(--bg2); border:none; font-size:13px; color:var(--ink3); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all .15s; z-index:1; }
+    .popup-close:hover { background:var(--line); color:var(--ink); }
+    .popup-cat { font-size:9.5px; letter-spacing:.12em; text-transform:uppercase; font-weight:600; margin-bottom:5px; }
+    .popup-name { font-family:'Instrument Serif',serif; font-size:20px; font-weight:400; color:var(--ink); line-height:1.15; padding-right:28px; }
+    .popup-rating { display:flex; align-items:center; gap:6px; margin-top:7px; }
+    .stars { color:#FBBC04; font-size:13px; letter-spacing:1px; }
+    .rating-num { font-size:13px; font-weight:500; color:var(--ink); }
+    .rating-count { font-size:11px; color:var(--ink3); }
+    .popup-status { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; margin-top:6px; font-weight:500; }
+    .open-now{color:#2E7D52} .closed-now{color:#C0392B}
+
+    .popup-body { padding:6px 0; }
+    .popup-row { display:flex; align-items:flex-start; gap:10px; padding:7px 18px; font-size:12.5px; color:var(--ink2); border-bottom:1px solid var(--line); }
+    .popup-row:last-child { border-bottom:none; }
+    .row-icon { font-size:14px; flex-shrink:0; margin-top:1px; }
+    .row-text { flex:1; min-width:0; line-height:1.5; }
+    .row-text a { color:inherit; text-decoration:none; }
+    .row-text a:hover { color:var(--acc); }
+    .hours-toggle { cursor:pointer; display:flex; align-items:center; gap:4px; user-select:none; }
+    .hours-list { margin-top:6px; font-size:11px; color:var(--ink3); display:none; flex-direction:column; gap:3px; }
+    .hours-list.open { display:flex; }
+
+    .popup-maps-btn { display:flex; align-items:center; justify-content:center; gap:7px; margin:10px 18px 14px; padding:9px; border-radius:var(--rs); background:#4285F4; color:white; font-size:12.5px; font-weight:500; text-decoration:none; transition:background .15s; }
+    .popup-maps-btn:hover { background:#3367D6; }
+
+    .popup-loading { padding:32px; text-align:center; color:var(--ink3); font-size:13px; }
+    .spinner { width:24px; height:24px; border:2px solid var(--line); border-top-color:var(--acc); border-radius:50%; animation:spin .7s linear infinite; margin:0 auto 10px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* LEGEND */
+    .legend { position:absolute; bottom:24px; right:10px; z-index:500; background:white; border:1px solid var(--line); border-radius:var(--rs); padding:9px 13px; box-shadow:var(--sh); font-size:11px; color:var(--ink2); pointer-events:none; display:flex; flex-direction:column; gap:5px; }
+    .leg-row { display:flex; align-items:center; gap:7px; }
+    .leg-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+    @keyframes up { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:none} }
+    .topbar{animation:up .3s ease both} .cat-strip{animation:up .3s .05s ease both} .layout{animation:up .3s .1s ease both}
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">My <em>Seoul</em> Archive</div>
+  <div class="topbar-pills">
+    <div class="tpill"><strong>16</strong> districts</div>
+    <div class="tpill"><strong>85+</strong> spots</div>
+  </div>
+</div>
+
+<!-- CATEGORY FILTER STRIP -->
+<div class="cat-strip" id="cat-strip">
+  <div class="cat-btn active" data-cat="all"    onclick="selCat('all',this)">   <span class="cat-icon">🗺</span> All</div>
+  <div class="cat-btn"        data-cat="sight"  onclick="selCat('sight',this)"> <span class="cat-icon">🏛</span> Landmarks</div>
+  <div class="cat-btn"        data-cat="museum"  onclick="selCat('museum',this)"> <span class="cat-icon">🖼️</span> Museums</div>
+  <div class="cat-btn"        data-cat="food"   onclick="selCat('food',this)">  <span class="cat-icon">🍽</span> Restaurants</div>
+  <div class="cat-btn"        data-cat="cafe"   onclick="selCat('cafe',this)">  <span class="cat-icon">☕</span> Cafés</div>
+  <div class="cat-btn"        data-cat="bar"    onclick="selCat('bar',this)">   <span class="cat-icon">🍸</span> Bars</div>
+  <div class="cat-btn"        data-cat="shop"   onclick="selCat('shop',this)">  <span class="cat-icon">🛍</span> Shopping</div>
+  <div class="cat-btn"        data-cat="park"   onclick="selCat('park',this)">  <span class="cat-icon">🌿</span> Parks</div>
+</div>
+
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="place-popup" id="place-popup">
+      <div class="popup-card" id="popup-card">
+        <div class="popup-loading"><div class="spinner"></div>Loading…</div>
+      </div>
+    </div>
+    <div class="legend">
+      <div class="leg-row"><div class="leg-dot dot-sight"></div>Landmark</div>
+      <div class="leg-row"><div class="leg-dot dot-museum"></div>Museum</div>
+      <div class="leg-row"><div class="leg-dot dot-food"></div>Restaurant</div>
+      <div class="leg-row"><div class="leg-dot dot-cafe"></div>Café</div>
+      <div class="leg-row"><div class="leg-dot dot-shop"></div>Shopping</div>
+      <div class="leg-row"><div class="leg-dot dot-bar"></div>Bar</div>
+      <div class="leg-row"><div class="leg-dot dot-park"></div>Park</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── TYPE CONFIG ──────────────────────────────────────────────
+   마커 이모지는 타입별로 통일.
+   개별 장소 i 값은 더 이상 마커에 쓰이지 않고
+   사이드바 리스트에만 표시됨.
+───────────────────────────────────────────────────────────── */
+const TYPE_EMOJI = { sight:'🏛', museum: '🖼️', food:'🍽', cafe:'☕', shop:'🛍', bar:'🍸', park:'🌿' };
+const TL = { sight:'Landmark', museum: 'Museum', food:'Restaurant', cafe:'Café', shop:'Shopping', bar:'Bar', park:'Park' };
+const DC = { sight:'dot-sight', museum:'dot-museum', food:'dot-food', cafe:'dot-cafe', shop:'dot-shop', bar:'dot-bar', park:'dot-park' };
+const BC = { sight:'#FCEAEA', museum:'#FFFADC', food:'#FEF0E4', cafe:'#ddc6b6', shop:'#EAF0FA', bar:'#F0EAF8', park:'#E8F6EE' };
+
+/* ── PLACE DATA ───────────────────────────────────────────────
+   i  = 사이드바에 표시되는 개성 이모지 (그대로 유지)
+   t  = sight/museum/food/cafe/shop/bar/park → 마커색 + 필터 기준
+   pid = Google Place ID
+   lat/lng = 실제 좌표
+───────────────────────────────────────────────────────────── */
+const D = [
+  { id:'jamsil', num:'01', name:'Jamsil', ko:'잠실 · 방이동', lat:37.510, lng:127.102, p:[
+    { n:'Seokchon Lake',          k:'석촌호수',           t:'park',  i:'🌸', lat:37.5102, lng:127.1044, pid:'ChIJr95DsgqlfDURbvysOkgfQKk' },
+    { n:'Lotte World Tower',      k:'롯데월드타워',        t:'sight', i:'🏙', lat:37.5126, lng:127.1026, pid:'ChIJW2ZfkQqlfDUR4vz9Xs0Q66s' },
+    { n:'Lotte World',            k:'롯데월드',            t:'sight', i:'🎢', lat:37.5111, lng:127.0984, pid:'ChIJgf4OJaelfDURmDvA_sHyPUM' },
+    { n:'Songni-dan-gil',         k:'송리단길',            t:'shop',  i:'🛍', lat:37.5091, lng:127.1102, pid:'ChIJh30xZTilfDURQpMuod4ElEA' },
+    { n:'Shokudo Ato',            k:'쇼쿠도 아토',         t:'food',  i:'🍱', lat:37.5061, lng:127.1010, pid:'ChIJd91BJQClfDURtEAOVRiG6M4'  },
+    { n:'Wandosan Hoe',           k:'완도산 회 포장마차',  t:'food',  i:'🐟', lat:37.5071, lng:127.1084, pid:'ChIJT2-k9J6lfDURZk883kKxmw8'  },
+    { n:'Buil Galmaegi',          k:'부일갈매기',          t:'food',  i:'🥩', lat:37.5073, lng:127.0899, pid:'ChIJow-K37GlfDURa863Fj8zcLc'  },
+    { n:'Drumtong Charcoal BBQ',  k:'드럼통 참숯석쇠구이', t:'food',  i:'🔥', lat:37.5096, lng:127.1031, pid:'ChIJTz7c3qSlfDURx8d99IbOxwc'  },
+    { n:"Grandma's Loach Soup",   k:'할머니추어탕',        t:'food',  i:'🍲', lat:37.5100, lng:127.1023, pid:'ChIJkYiXwbOlfDURwD4Yua5SRwI'  },
+    { n:'Sushi Ohayo',            k:'스시오하요',          t:'food',  i:'🍣', lat:37.5108, lng:127.1019, pid:'ChIJYyfk-rylfDURWIecpj_otaE'  },
+    { n:'Trattoria Conme',        k:'콘메',                t:'food',  i:'🍝', lat:37.5104, lng:127.1027, pid:'ChIJn9wcbPelfDURoZLitTKguyo'  },
+    { n:'Oeuf',                   k:'우프',                t:'cafe',  i:'🍩', lat:37.5099, lng:127.1033, pid:'ChIJ52pPukKlfDUR_baL8cNrdxI'  },
+    { n:'Byeolmi Gopchang',       k:'별미곱창본점',        t:'food',  i:'🫀', lat:37.5073, lng:127.1168, pid:'ChIJHRyB2zSlfDURz2aujjkmoJs'  },
+    { n:'Bangi Shabu Kalguksu',   k:'방이샤브칼국수',      t:'food',  i:'🍜', lat:37.5074, lng:127.1172, pid:'ChIJxXUA032lfDURCJsNCqVbh1U'  },
+  ]},
+  { id:'samsung', num:'02', name:'Samsung · COEX', ko:'삼성역 · 코엑스', lat:37.511, lng:127.059, p:[
+    { n:'COEX Mall',                  k:'코엑스몰',            t:'shop',  i:'🏬', lat:37.5130, lng:127.0583, pid:'ChIJIRVdC6pFezUR02aa2I7i57A' },
+    { n:'Starfield Library',          k:'스타필드 라이브러리',  t:'sight', i:'📚', lat:37.5101, lng:127.0601, pid:'ChIJu5Gg2hWkfDURl7NN7FpFnis'  },
+    { n:'Hyundai Dept. Trade Center', k:'현대백화점 무역센터',  t:'shop',  i:'🛍', lat:37.5087, lng:127.0630, pid:'ChIJzZ07yMqlfDURfXWGeD8mnec'  },
+    { n:'Terarosa Coffee',            k:'테라로사',             t:'cafe',  i:'☕', lat:37.5058, lng:127.0562, pid:'ChIJS617_xOkfDURPartP-Y2W7E'  },
+    { n:'Junganghaejang',             k:'중앙해장',             t:'food',  i:'🍲', lat:37.5124, lng:127.0601, pid:'ChIJg-ps6kCkfDUR7Nrc9xo9EyI'  },
+    { n:'Book & Rest',                k:'북앤레스트',           t:'cafe',  i:'📖', lat:37.5131, lng:127.0596, pid:'ChIJTZN0UNClfDURRypiBps5AJ4'  },
+  ]},
+  { id:'apgujeong', num:'03', name:'Apgujeong · Garosu-gil', ko:'압구정 · 가로수길', lat:37.521, lng:127.028, p:[
+    { n:'Garosu-gil', k:'가로수길', t:'shop', i:'🌳', lat:37.5179, lng:127.0234, pid:'ChIJMTATJtGjfDUR3ycDpvAqjV0' },
+    { n:'Zenzero',    k:'젠제로',   t:'cafe', i:'☕', lat:37.5240, lng:127.0337, pid:'ChIJZ2HL03SkfDURqVVvXVDudbo'  },
+    { n:'Yakitori Mook',             k:'야키토리 목',      t:'food',  i:'🍢', lat:37.5647, lng:126.9246, pid:'ChIJpZS9p7qjfDURF9Ncow8g9lc'   },
+  ]},
+  { id:'rodeo', num:'04', name:'Apgujeong Rodeo', ko:'압구정로데오', lat:37.527, lng:127.039, p:[
+    { n:'Apgujeong Rodeo Street', k:'압구정로데오거리',   t:'shop', i:'👗', lat:37.5274, lng:127.0380, pid:'ChIJGcqD6ECjfDUR8i2ObmBatkg'  },
+    { n:'Jungsik Seoul',          k:'정식당',             t:'food', i:'⭐', lat:37.5267, lng:127.0397, pid:'ChIJLwsYxYijfDURiJD-QZw6MYU'  },
+    { n:'Jeongdae',               k:'정대',               t:'food', i:'🦀', lat:37.5245, lng:127.0477, pid:'ChIJ-T45KkOjfDURR797Pj0nddg'   },
+    { n:'Mingles',                k:'밍글스',             t:'food', i:'🍽', lat:37.5253, lng:127.0441, pid:'ChIJjXuM24mjfDURSwmouRnxNlM'   },
+    { n:'Yasaimaki Kuishinbo',    k:'야사이마끼 쿠이신보', t:'food', i:'🥬', lat:37.5187, lng:127.0243, pid:'ChIJk_6jpXujfDURwAkxXId2ZAE'   },
+  ]},
+  { id:'seochon', num:'05', name:'Seochon · Gyeongbokgung', ko:'서촌 · 경복궁 · 안국역', lat:37.579, lng:126.975, p:[
+    { n:'Gyeongbokgung Palace',          k:'경복궁',               t:'sight', i:'⛩', lat:37.5796, lng:126.9770, pid:'ChIJod7tSseifDUR9hXHLFNGMIs' },
+    { n:'Seochon Hanok Village',         k:'서촌한옥마을',          t:'sight', i:'🏘', lat:37.5786, lng:126.9731, pid:'ChIJW38d4qqjfDURgKFJWUkq3Mk' },
+    { n:'National Museum of Modern Art', k:'국립현대미술관 서울관',  t:'museum', i:'🎨', lat:37.5782, lng:126.9748, pid:'ChIJRynTqcaifDURBaSFx8HncPs' },
+    { n:'Hwangsenga Kalguksu',           k:'황생가칼국수',          t:'food',  i:'🍜', lat:37.5763, lng:126.9760, pid:'ChIJ13yZpsaifDURUpD__4MZcT4' },
+    { n:'Samcheongdong Hotteok',         k:'삼청동호떡 본점',       t:'food',  i:'🥞', lat:37.5820, lng:126.9824, pid:'ChIJn8SKcsSifDURKjzmIXTB528' },
+    { n:'Archivist',                     k:'아키비스트',            t:'cafe',  i:'☕', lat:37.5780, lng:126.9716, pid:'ChIJ4e1Hz7ujfDURwg6f_LV9lkY' },
+    { n:'Cobbler',                       k:'코블러',                t:'bar',   i:'🍸', lat:37.5795, lng:126.9830, pid:'ChIJEarhOpSifDURRuiCHsOFkOQ' },
+  ]},
+  { id:'bukchon', num:'06', name:'Bukchon', ko:'북촌한옥마을', lat:37.5815, lng:126.985, p:[
+    { n:'Bukchon Hanok Village', k:'북촌한옥마을', t:'sight', i:'🏡', lat:37.5815, lng:126.9850, pid:'ChIJT8H4r9qifDURmuXJ_6m6vM0' },
+    { n:'Changdeokgung',                 k:'창덕궁',               t:'sight', i:'🏯', lat:37.5794, lng:126.9910, pid:'ChIJ4wh0zluifDURaFBW2pdrKf8'  },
+  ]},
+  { id:'gwanghwamun', num:'07', name:'Gwanghwamun', ko:'광화문', lat:37.572, lng:126.977, p:[
+    { n:'Gwanghwamun Square', k:'광화문광장', t:'sight', i:'🗿', lat:37.5724, lng:126.9769, pid:'ChIJrUQcQuuifDUR-IWAEQylVek' },
+    { n:'Beolsae Coffee',     k:'벌새',       t:'cafe',  i:'☕', lat:37.5699, lng:126.9736, pid:'ChIJtxLQdtijfDURX44uncpL7KE' },
+    { n:'Charles H',          k:'찰스 H',     t:'bar',   i:'🍸', lat:37.5657, lng:126.9789, pid:'ChIJfZLLbCOjfDURJv2oIh07atc' },
+  ]},
+  { id:'cityhall', num:'08', name:'City Hall · Deoksugung', ko:'시청역 · 덕수궁', lat:37.565, lng:126.975, p:[
+    { n:'Deoksugung Palace',   k:'덕수궁',          t:'sight', i:'⛩', lat:37.5658, lng:126.9749, pid:'ChIJMcWZMY2ifDUR2NLv8F3Togc' },
+    { n:'Stonewall Road',      k:'덕수궁돌담길',    t:'sight',  i:'🌿', lat:37.5660, lng:126.9727, pid:'ChIJ666w-LCjfDURCTJtf5ivJ-I' },
+    { n:'Seoul Museum of Art', k:'서울시립미술관',  t:'museum', i:'🖼', lat:37.5657, lng:126.9756, pid:'ChIJ7flynb6jfDURr_2yp5gZwmQ'  },
+    { n:'Jojo Kalguksu',       k:'조조칼국수 시청점', t:'food', i:'🍜', lat:37.5634, lng:126.9772, pid:'ChIJXRM5_rijfDURyDAkfB9M3XM'  },
+    { n:'Palais de Chine',     k:'팔레드신',        t:'food',  i:'🦆', lat:37.5589, lng:126.9796, pid:'ChIJuxUby8OjfDURRXKWIFiojR4'  },
+  ]},
+  { id:'euljiro', num:'09', name:'Euljiro', ko:'을지로 · 청계천', lat:37.567, lng:126.990, p:[
+    { n:'Cheonggyecheon',  k:'청계천',       t:'sight', i:'💧', lat:37.5691, lng:126.9787, pid:'ChIJIwCT4-yifDUR1E63iG76hr0'  },
+    { n:'Ace Four Club',   k:'에이스포클럽', t:'bar',  i:'🃏', lat:37.5660, lng:126.9930, pid:'ChIJ6zcnQPajfDURrf4qkM4qYFY'  },
+  ]},
+  { id:'namsan', num:'10', name:'Namsan', ko:'남산타워', lat:37.551, lng:126.988, p:[
+    { n:'N Seoul Tower',      k:'N서울타워',         t:'sight', i:'📡', lat:37.5512, lng:126.9882, pid:'ChIJqWqOqFeifDURpYJ5LnxX-Fw' },
+    { n:'Namsan Cable Car',   k:'남산케이블카',       t:'sight', i:'🚡', lat:37.5566, lng:126.9840, pid:'ChIJP_jRlleifDUR5h_KAraBtAc'  },
+    { n:'Komfortabel Coffee', k:'콤포터블 커피 남산', t:'cafe',  i:'☕', lat:37.5493, lng:126.9834, pid:'ChIJB9imZsyjfDURsqX4scciUT0'  },
+  ]},
+  { id:'yongsan', num:'11', name:'Yongsan · Ichon', ko:'용산 · 이촌역 · 용리단길', lat:37.528, lng:126.976, p:[
+    { n:'Yongnidan-gil',            k:'용리단길',      t:'shop',  i:'🛤', lat:37.5316, lng:126.9714, pid:'ChIJOQdpGgSjfDURHaEAePqpptE' },
+    { n:'National Museum of Korea', k:'국립중앙박물관', t:'museum', i:'🏛', lat:37.5239, lng:126.9805, pid:'ChIJN2x0fu2ifDUR51BupseGYmE' },
+    { n:'Leeum Museum of Art',      k:'리움미술관',    t:'museum', i:'🖼', lat:37.5379, lng:126.9993, pid:'ChIJU97c4xujfDURu6F4mICL7Ps'  },
+    { n:'sam sam sam',              k:'쌤쌤쌤',        t:'food',  i:'🥢', lat:37.5313, lng:126.9719, pid:'ChIJW9rwD6SjfDURIsz0swBZILw'   },
+  ]},
+  { id:'itaewon', num:'12', name:'Itaewon · Hannam', ko:'이태원 · 한남동', lat:37.534, lng:126.994, p:[
+    { n:'Osteria Orzo', k:'오스테리아오르조',  t:'food', i:'🍝', lat:37.5349, lng:126.9973, pid:'ChIJgUQ7i5braDURpZWSDLutcug' },
+    { n:'Datz',         k:'다츠',             t:'food', i:'🍽', lat:37.5339, lng:126.9980, pid:'ChIJfdpycrOjfDURvVsjqZ4bLnA'  },
+    { n:'232',             k:'232',          t:'bar',  i:'🍺', lat:37.5357, lng:126.9997, pid:'ChIJ1zcEfrOjfDURPfQTW0SQZBY'   },
+    { n:'Soap Seoul',      k:'소프 서울',    t:'bar',  i:'🪩', lat:37.5351, lng:126.9979, pid:'ChIJN2TJkkqifDURHYoqHI2HH4k'   },
+  ]},
+  { id:'hongdae', num:'13', name:'Hongdae', ko:'홍대 · 연남 · 합정 · 상수 · 망원', lat:37.554, lng:126.916, p:[
+    { n:'Hongdae Street',            k:'홍대거리',        t:'sight', i:'🎵', lat:37.5572, lng:126.9245, pid:'ChIJ68AiKsWYfDUROpTctLKtxtU'  },
+    { n:'Kyodaiya Udon',             k:'교다이야',         t:'food',  i:'🍜', lat:37.5564, lng:126.9218, pid:'ChIJn5sM9u6efDURMountCMxj_Y'  },
+    { n:'Sirue Cake',                k:'시루케이크',       t:'cafe',  i:'🍰', lat:37.5551, lng:126.9237, pid:'ChIJu3iVfhKZfDURJgeuNGuHoXM'  },
+    { n:'Bada Hoesarang',            k:'바다회사랑',       t:'food',  i:'🐟', lat:37.5486, lng:126.9145, pid:'ChIJGXMnftuYfDUR5Z2iT7AzgXE'  },
+    { n:'Tto Bo Gyessji Tteokbokki',k:'또보겠지떡볶이',   t:'food',  i:'🌶', lat:37.5551, lng:126.9231, pid:'ChIJq5XQzOmYfDUR2lWKOqeWZWs'  },
+    { n:'Kokorokara',                k:'코코로카라',       t:'food',  i:'🍗', lat:37.5549, lng:126.9225, pid:'ChIJzcwmbrCZfDURjhNsBV85z6c'  },
+    { n:'Anthracite Coffee',         k:'앤트러사이트 서교', t:'cafe',  i:'☕', lat:37.5554, lng:126.9117, pid:'ChIJdVKTetiYfDURtEs6XRWCcLw'   },
+    { n:'Mangwon Market',            k:'망원시장',         t:'shop',  i:'🏪', lat:37.5559, lng:126.9063, pid:'ChIJA6gxryiZfDURJvmbeBvdz_Y'   },
+    { n:'Mangwon Udon & Donkas',     k:'망원동 우동돈까스', t:'food',  i:'🍱', lat:37.5542, lng:126.9111, pid:'ChIJZYVi_ieZfDURKy3-StpTO7s'   },
+    { n:'Ugly Bakery',               k:'어글리베이커리',   t:'cafe',  i:'🥐', lat:37.5550, lng:126.9060, pid:'ChIJb_X5riWZfDURfvrmfrT_BCE'   },
+    { n:'Neorang Narang Hof',        k:'너랑나랑호프',     t:'bar',   i:'🍻', lat:37.5546, lng:126.9110, pid:'ChIJ_8499ieZfDURyUl3U-LVAwU'   },
+    { n:'Jinmi Sikdang',             k:'진미식당',         t:'food',  i:'🦀', lat:37.5506, lng:126.9558, pid:'ChIJ-4TSBxKjfDURE3-Uv1TXDvs'   },
+  ]},
+  { id:'yeouido', num:'14', name:'Yeouido', ko:'여의도', lat:37.526, lng:126.927, p:[
+    { n:'The Hyundai Seoul',     k:'더현대 서울',   t:'shop', i:'🏬', lat:37.5261, lng:126.9284, pid:'ChIJz4OjfACffDURdhog9kiXBus' },
+    { n:'IFC Mall',              k:'IFC몰',         t:'shop', i:'🛍', lat:37.5254, lng:126.9257, pid:'ChIJp4zfaTyffDURV1_gMq8nKBw'  },
+    { n:'Camel Coffee',          k:'카멜커피',       t:'cafe', i:'☕', lat:37.5252, lng:126.9247, pid:'ChIJMYcSAi2ffDURdKtEBFxyM4U'  },
+  ]},
+  { id:'seongsu', num:'15', name:'Seongsu · Seoul Forest', ko:'성수 · 뚝섬 · 서울숲', lat:37.545, lng:127.040, p:[
+    { n:'Seoul Forest Park',      k:'서울숲',               t:'park', i:'🌲', lat:37.5444, lng:127.0374, pid:'ChIJK_b0UX2jfDURmkYPvmWYm90' },
+    { n:'Your Naked Cheese',      k:'유어 네이키드 치즈',   t:'food', i:'🧀', lat:37.5468, lng:127.0453, pid:'ChIJP-X40melfDURG0FyTWEq7Ow'  },
+    { n:'Central Reducer',      k:'중앙감속기',   t:'food', i:'🥡', lat:37.5468, lng:127.0453, pid:'ChIJPWiSdialfDURpGmtCsKBuVk'  },
+    { n:'Standard Bread Seongsu', k:'스탠다드브레드 성수',  t:'cafe', i:'🥐', lat:37.5455, lng:127.0438, pid:'ChIJf5seGgClfDURTfd1UENPyV8'  },
+    { n:'HAUS NOWHERE', k:'하우스 노웨어',     t:'shop', i:'🏪', lat:37.5381, lng:127.0589, pid:'ChIJWTP6EbylfDURiLzaVEe1_Zg'   },
+  ]},
+  { id:'hangang', num:'16', name:'Han River', ko:'한강', lat:37.523, lng:127.010, p:[
+    { n:'Yeouido Hangang Park', k:'여의도한강공원', t:'park', i:'🌊', lat:37.5267, lng:126.9347, pid:'ChIJ77fEAzuffDURLEWNv56G2KQ'  },
+    { n:'Mangwon Hangang Park', k:'망원한강공원',  t:'park', i:'🌊', lat:37.5528, lng:126.8986, pid:'ChIJkfry2i-ZfDURdkxPeBp8x7Q'   },
+    { n:'Jamwon Hangang Park',  k:'잠원한강공원',  t:'park', i:'🌊', lat:37.5207, lng:127.0123, pid:'ChIJIYgbWlShfDURVin9NGq_vqU'   },
+  ]},
+];
+/*{ n:'Ariake',          k:'아리아케',     t:'food', i:'🍣', lat:37.5562, lng:127.0054, pid:'ChIJk_vWzRqjfDUR1BBavczOG9o'   },
+{ n:'Palsun',          k:'팔선',         t:'food', i:'🍖', lat:37.5561, lng:127.0052, pid:'ChIJNVgZxRqjfDURWvKbkSRzZa4'   },*/
+let gMap, mks=[], openId=null, activeCat='all';
+
+/* ── INIT MAP ─────────────────────────────────────────────── */
+async function initMap() {
+  const { Map } = await google.maps.importLibrary('maps');
+  const { AdvancedMarkerElement } = await google.maps.importLibrary('marker');
+  window._AME = AdvancedMarkerElement;
+
+  gMap = new Map(document.getElementById('map'), {
+    center:{lat:37.545,lng:127.0}, zoom:12,
+    mapId:'seoul_archive_v6',
+    zoomControl:true, mapTypeControl:false, streetViewControl:false, fullscreenControl:true,
+  });
+
+  gMap.addListener('click', closePopup);
+  buildSidebar();
+  buildMarkers();
+}
+
+/* ── CATEGORY FILTER ──────────────────────────────────────── */
+function selCat(cat, el) {
+  activeCat = cat;
+  document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  closePopup();
+  buildSidebar();
+  buildMarkers();
+  if (cat === 'all') { gMap.setCenter({lat:37.545,lng:127.0}); gMap.setZoom(12); }
+}
+
+/* ── SIDEBAR (district-based, filtered by category) ──────── */
+function buildSidebar() {
+  const el = document.getElementById('sidebar');
+
+  // build list of districts that have visible places
+  const sections = D.map(d => {
+    const places = activeCat === 'all' ? d.p : d.p.filter(p=>p.t===activeCat);
+    return { d, places };
+  }).filter(s => s.places.length > 0);
+
+  if (!sections.length) {
+    el.innerHTML = `<div class="sidebar-empty">No places in this category</div>`;
+    return;
+  }
+
+  el.innerHTML = sections.map(({ d, places }) => {
+    const o = openId === d.id;
+    return `<div>
+      <div class="d-hdr${o?' open':''}" onclick="togD('${d.id}')">
+        <div class="d-num">${d.num}</div>
+        <div class="d-txt"><div class="d-name">${d.name}</div><div class="d-ko">${d.ko}</div></div>
+        <div class="d-count">${places.length}</div>
+        <span class="d-chev">›</span>
+      </div>
+      <div class="plist${o?' open':''}" id="pl-${d.id}">
+        ${places.map(p=>`
+          <div class="p-row" id="pr-${key(p.n)}" onclick="onRowClick('${e(p.n)}',${p.lat},${p.lng},'${e(p.pid||'')}','${p.t}','${e(p.k)}')">
+            <div class="p-dot ${DC[p.t]||'dot-sight'}"></div>
+            <div class="p-inf">
+              <div class="p-name">${p.i} ${p.n}</div>
+              <div class="p-sub">${p.k}</div>
+            </div>
+            <span class="p-bdg c-${p.t}">${TL[p.t]||p.t}</span>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function e(s){return(s||'').replace(/'/g,"\\'")}
+function key(s){return s.replace(/\W/g,'_')}
+
+function togD(id) {
+  openId = openId===id ? null : id;
+  const d = D.find(x=>x.id===id);
+  if (openId && d) { gMap.setCenter({lat:d.lat,lng:d.lng}); gMap.setZoom(15); }
+  buildSidebar();
+}
+
+function hlRow(name) {
+  document.querySelectorAll('.p-row').forEach(r=>r.classList.remove('active'));
+  const r = document.getElementById('pr-'+key(name));
+  if (r) { r.classList.add('active'); r.scrollIntoView({block:'nearest'}); }
+}
+
+function onRowClick(name,lat,lng,pid,type,ko) {
+  gMap.setCenter({lat,lng}); gMap.setZoom(17);
+  hlRow(name);
+  fetchAndShow(pid||null,name,ko,type);
+}
+
+/* ── MARKERS (unified emoji per type) ────────────────────── */
+function buildMarkers() {
+  mks.forEach(m=>m.map=null); mks=[];
+  const AME = window._AME; if(!AME) return;
+
+  D.forEach(d => {
+    const places = activeCat==='all' ? d.p : d.p.filter(p=>p.t===activeCat);
+    places.forEach(p => {
+      const bg = BC[p.t]||'#FCEAEA';
+      const emoji = TYPE_EMOJI[p.t] || '📍';   // ← unified per type
+      const el = document.createElement('div');
+      el.style.cssText = `width:32px;height:32px;border-radius:50%;background:${bg};border:2.5px solid white;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,0.18);cursor:pointer;transition:transform .15s;`;
+      el.textContent = emoji;
+      el.onmouseenter = ()=>el.style.transform='scale(1.18)';
+      el.onmouseleave = ()=>el.style.transform='';
+
+      const marker = new AME({position:{lat:p.lat,lng:p.lng}, map:gMap, content:el, title:p.n});
+      marker.addListener('gmp-click', () => {
+        gMap.setCenter({lat:p.lat,lng:p.lng});
+        if (openId!==d.id) { openId=d.id; buildSidebar(); setTimeout(()=>hlRow(p.n),350); }
+        else hlRow(p.n);
+        fetchAndShow(p.pid||null, p.n, p.k, p.t);
+      });
+      mks.push(marker);
+    });
+  });
+}
+
+/* ── FETCH PLACE + PHOTO ──────────────────────────────────── */
+async function fetchAndShow(pid,name,ko,type) {
+  const popup = document.getElementById('place-popup');
+  const card  = document.getElementById('popup-card');
+  card.innerHTML = `<div class="popup-loading"><div class="spinner"></div>Loading…</div>`;
+  popup.classList.add('show');
+
+  try {
+    const {Place} = await google.maps.importLibrary('places');
+    let place;
+
+    if (pid) {
+      place = new Place({id:pid});
+      await place.fetchFields({
+        fields:['displayName','rating','userRatingCount',
+                'regularOpeningHours','nationalPhoneNumber',
+                'websiteURI','googleMapsURI','photos']
+      });
+    } else {
+      const {places} = await Place.searchByText({
+        textQuery: name+' '+ko+' Seoul Korea',
+        fields:['displayName','rating','userRatingCount',
+                'regularOpeningHours','nationalPhoneNumber',
+                'websiteURI','googleMapsURI','photos'],
+        locationRestriction:{rectangle:{low:{lat:37.4,lng:126.7},high:{lat:37.7,lng:127.3}}},
+        maxResultCount:1,
+      });
+      if (places&&places.length>0) place=places[0];
+    }
+
+    if (place) renderPopup(place,name,type);
+    else renderFallback(name,type);
+  } catch(err) {
+    console.warn('Places error:',err);
+    renderFallback(name,type);
+  }
+}
+
+/* ── RENDER POPUP WITH PHOTO ──────────────────────────────── */
+function renderPopup(place,fallbackName,type) {
+  const card = document.getElementById('popup-card');
+  const name = place.displayName||fallbackName;
+
+  // Photo
+  let photoHtml = '';
+  if (place.photos && place.photos.length > 0) {
+    try {
+      const photoUrl = place.photos[0].getURI({maxWidth:600, maxHeight:300});
+      photoHtml = `<img class="popup-photo" src="${photoUrl}" alt="${name}" onerror="this.style.display='none'">`;
+    } catch(e) {
+      photoHtml = `<div class="popup-photo-placeholder">${TYPE_EMOJI[type]||'📍'}</div>`;
+    }
+  } else {
+    photoHtml = `<div class="popup-photo-placeholder">${TYPE_EMOJI[type]||'📍'}</div>`;
+  }
+
+  // Rating
+  const ratingHtml = place.rating ? `
+    <div class="popup-rating">
+      <span class="stars">${'★'.repeat(Math.round(place.rating))}${'☆'.repeat(5-Math.round(place.rating))}</span>
+      <span class="rating-num">${place.rating.toFixed(1)}</span>
+      <span class="rating-count">(${(place.userRatingCount||0).toLocaleString()})</span>
+    </div>` : '';
+
+  // Open/Closed
+  let statusHtml = '';
+  if (place.regularOpeningHours) {
+    const o = place.regularOpeningHours.isOpen?.();
+    if (o !== undefined)
+      statusHtml = `<div class="popup-status ${o?'open-now':'closed-now'}">● ${o?'Open now':'Closed now'}</div>`;
+  }
+
+  // Hours
+  const hoursHtml = place.regularOpeningHours?.weekdayDescriptions?.length ? `
+    <div class="popup-row">
+      <span class="row-icon">🕐</span>
+      <div class="row-text">
+        <div class="hours-toggle" onclick="this.nextElementSibling.classList.toggle('open')">Hours <span style="font-size:10px;color:var(--ink3)">▾</span></div>
+        <div class="hours-list">${place.regularOpeningHours.weekdayDescriptions.map(h=>`<div>${h}</div>`).join('')}</div>
+      </div>
+    </div>` : '';
+
+  // Phone
+  const phoneHtml = place.nationalPhoneNumber ? `
+    <div class="popup-row">
+      <span class="row-icon">📞</span>
+      <div class="row-text"><a href="tel:${place.nationalPhoneNumber}">${place.nationalPhoneNumber}</a></div>
+    </div>` : '';
+
+  // Website
+  const webHtml = place.websiteURI ? (() => {
+    try {
+      const h = new URL(place.websiteURI).hostname.replace('www.','');
+      return `<div class="popup-row"><span class="row-icon">🌐</span><div class="row-text" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><a href="${place.websiteURI}" target="_blank" rel="noopener">${h}</a></div></div>`;
+    } catch { return ''; }
+  })() : '';
+
+  const mapsUrl = place.googleMapsURI||`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name+' Seoul')}`;
+
+  card.innerHTML = `
+    ${photoHtml}
+    <div class="popup-head">
+      <button class="popup-close" onclick="closePopup()">✕</button>
+      <div class="popup-cat c-${type}">${TL[type]||type}</div>
+      <div class="popup-name">${name}</div>
+      ${ratingHtml}${statusHtml}
+    </div>
+    <div class="popup-body">${hoursHtml}${phoneHtml}${webHtml}</div>
+    <a class="popup-maps-btn" href="${mapsUrl}" target="_blank" rel="noopener">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      Open in Google Maps
+    </a>`;
+}
+
+function renderFallback(name,type) {
+  const card = document.getElementById('popup-card');
+  const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name+' Seoul')}`;
+  card.innerHTML = `
+    <div class="popup-photo-placeholder">${TYPE_EMOJI[type]||'📍'}</div>
+    <div class="popup-head">
+      <button class="popup-close" onclick="closePopup()">✕</button>
+      <div class="popup-cat c-${type}">${TL[type]||type}</div>
+      <div class="popup-name">${name}</div>
+      <div style="font-size:11.5px;color:var(--ink3);margin-top:6px;">No info available</div>
+    </div>
+    <a class="popup-maps-btn" href="${url}" target="_blank" rel="noopener">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      Open in Google Maps
+    </a>`;
+}
+
+function closePopup() {
+  document.getElementById('place-popup').classList.remove('show');
+}
+</script>
+
+<script
+  src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY_HERE&libraries=places,marker&v=weekly&callback=initMap"
+  async defer>
+</script>
+</body>
+</html>
